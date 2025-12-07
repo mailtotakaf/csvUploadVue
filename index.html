@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="ja">
+
+<head>
+    <meta charset="UTF-8" />
+    <title>CSV Upload Vue Sample</title>
+</head>
+
+<body>
+    <div id="app">
+        <h2>CSVアップロード</h2>
+        <input type="file" accept=".csv" @change="onFileChange" />
+        <button @click="upload" :disabled="uploading">
+            {{ uploading ? 'アップロード中...' : 'アップロード' }}
+        </button>
+        <p>{{ status }}</p>
+    </div>
+
+    <script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
+    <script>
+        const { createApp, ref } = Vue;
+
+        createApp({
+            setup() {
+                const file = ref(null);
+                const status = ref('');
+                const uploading = ref(false);
+
+                // ★ ここに CloudFormation Outputs の ApiEndpoint を貼る
+                const apiUrl = 'https://4bh24hr7a1.execute-api.ap-northeast-3.amazonaws.com/prod/upload';
+
+                const onFileChange = (e) => {
+                    const files = e.target.files;
+                    if (!files || !files.length) return;
+                    file.value = files[0];
+                };
+
+                const upload = async () => {
+                    if (!file.value) {
+                        status.value = 'CSVファイルを選択してください';
+                        return;
+                    }
+                    uploading.value = true;
+                    status.value = 'アップロード中...';
+
+                    try {
+                        const text = await file.value.text();
+                        // const res = await fetch(apiUrl, {
+                        //   method: 'POST',
+                        //   headers: { 'Content-Type': 'text/csv' },
+                        //   body: text,
+                        // });
+                        const res = await fetch(apiUrl, {
+                            method: 'POST',
+                            body: text   // ← headers は一旦全部ナシ
+                        });
+
+                        if (!res.ok) throw new Error('HTTP ' + res.status);
+                        const data = await res.json();
+                        status.value = '完了: ' + JSON.stringify(data);
+                    } catch (err) {
+                        console.error(err);
+                        status.value = 'エラー: ' + err;
+                    } finally {
+                        uploading.value = false;
+                    }
+                };
+
+                return { onFileChange, upload, status, uploading };
+            }
+        }).mount('#app');
+    </script>
+</body>
+
+</html>
